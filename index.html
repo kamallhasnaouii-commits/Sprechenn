@@ -321,6 +321,27 @@ body.dk .ovh{background:#1f2c34!important}
 #callc.meet.hj #frame{position:absolute!important;width:2px!important;height:2px!important;flex:none!important;opacity:0;overflow:hidden;pointer-events:none}
 #callc.meet #mbar .ci.mu{background:#f9dedc;color:#410e0b}
 #callc.meet #mbar .ci.on{background:#d3e3fd;color:#041e49}
+
+#shSheet{position:fixed;inset:0;z-index:70;background:#0009;display:flex;align-items:flex-end}
+.shb{width:100%;background:#202c33;border-radius:24px 24px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px;color:#e9edef;animation:mup .22s ease}
+.shb small{color:#9fb0b8}
+.shb button{border:0;border-radius:16px;background:#2a3942;color:#e9edef;font:inherit;font-weight:700;padding:15px}
+.shb .c{background:none;color:#9fb0b8}
+
+/* ===== Signup v2 ===== */
+.lvg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:6px}
+.lvg button{border:2px solid var(--line);background:var(--sf);color:var(--ink);border-radius:14px;padding:8px 4px;font:inherit;font-weight:800;line-height:1.3}
+.lvg button small{display:block;font-weight:400;font-size:11px;color:var(--mut)}
+.lvg button.on{border-color:var(--g2);background:#d9fdd3;color:#00604e}
+.pwm{height:6px;border-radius:99px;background:#e9edef;margin-top:8px;overflow:hidden}
+.pwm i{display:block;height:100%;width:0;transition:width .2s,background .2s}
+
+/* ===== Friends ===== */
+.rqs{padding:10px 14px;background:var(--sf2);border-radius:14px;margin:8px 0}
+.rqi{display:flex;align-items:center;gap:10px;margin-top:8px}
+.rqi span{flex:1;min-width:0;font-weight:700}
+.rqi .btn{width:auto;margin:0;padding:8px 14px}
+#prv select{width:100%}
 </style>
 </head>
 <body>
@@ -345,7 +366,7 @@ body.dk .ovh{background:#1f2c34!important}
     <div id="fPic" style="display:flex;flex-direction:column;align-items:center;gap:4px;margin-bottom:12px"></div>
     <label>الاسم</label><input id="fName" maxlength="20" disabled>
     <label style="display:block;margin-top:12px">المستوى</label>
-    <select id="fLevel"><option>B1</option><option>B2</option></select>
+    <select id="fLevel"><option>A1</option><option>A2</option><option>B1</option><option>B2</option><option>C1</option><option>C2</option></select>
     <label style="display:block;margin-top:12px">عني</label>
     <textarea id="fAbout" rows="3" maxlength="200"></textarea>
     <button class="btn gold" id="fSave">حفظ</button>
@@ -454,7 +475,7 @@ body.dk .ovh{background:#1f2c34!important}
     <details><summary id="memT">الأعضاء</summary><div id="mems" style="margin-top:8px"></div>
       <div style="margin-top:10px"><b>إضافة عضو</b>
         <input id="mName" maxlength="20" placeholder="اسم الصديق">
-        <select id="mLevel"><option selected>B1</option><option>B2</option></select>
+        <select id="mLevel"><option>A1</option><option>A2</option><option selected>B1</option><option>B2</option><option>C1</option><option>C2</option></select>
         <button class="btn gold" id="mAdd">إضافة</button>
       </div>
     </details>
@@ -464,6 +485,8 @@ body.dk .ovh{background:#1f2c34!important}
     <button class="btn ghost" id="bk">نسخ احتياطي لبياناتي</button>
     <button class="btn ghost" id="rs">استعادة نسخة احتياطية</button>
     </div>
+    <div class="card" id="frc"></div>
+    <div class="card" id="prv"></div>
     <div class="card" id="board"></div>
     <div class="card"><button class="btn ghost" id="out" style="color:#d7263d">تسجيل الخروج</button></div>
   </section>
@@ -909,7 +932,7 @@ function showMyProfile(me) {
     card("سيرة", esc(me.about || "اضغط لإضافة نبذة عنك…"), "", "pfBio") +
     '<h3 class="pfh">اللغة</h3>' +
     card("أصلي", "العربية", '<div class="pfl"></div>') +
-    card("لغة التعلم 1", "الألمانية", dots(me.level === "B2" ? 4 : 3) + ' <span class="lv">' + esc(me.level) + "</span>", "pfLv") +
+    card("لغة التعلم 1", "الألمانية", dots(lvDots(me.level)) + ' <span class="lv">' + esc(me.level) + "</span>", "pfLv") +
     '<h3 class="pfh">إنجازاتي</h3>' +
     '<div class="pfst"><div><b>🔥 ' + g.daily.s + "</b><small>أيام الدخول</small></div><div><b>📞 " + (me.att || []).length + "</b><small>أيام الحضور</small></div><div><b>🪙 " + g.coins + "</b><small>العملات</small></div><div><b>🖼 " + g.own.length + "</b><small>الإطارات</small></div></div>" +
     card("إطاري الحالي", fr ? esc(fr.n) : "بدون إطار", "", "pfShop") +
@@ -1028,7 +1051,7 @@ function restoreBackup(confirmMsg) {
         next.push({
           id: String(a.id),
           name: String(a.name).slice(0, 20),
-          level: a.level === "B2" ? "B2" : "B1",
+          level: LEVELS.includes(a.level) ? a.level : "B1",
           salt: String(a.salt),
           hash: String(a.hash),
           created: +a.created || Date.now()
@@ -1045,6 +1068,10 @@ function restoreBackup(confirmMsg) {
   input.click();
 }
 
+const LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"];
+const LVT = ["مبتدئ", "أساسي", "متوسط", "فوق المتوسط", "متقدم", "متقن"];
+const lvDots = l => Math.min(5, LEVELS.indexOf(l) + 1) || 3;
+const strongPass = p => p.length >= 8 && /[A-Za-z\u0600-\u06FF]/.test(p) && /\d/.test(p);
 const isVipLogin = (name, pass) => hp("sgvip|" + nkey(name) + "|" + pass) === "e99imwtdq2";
 
 function showAuth(initialMsg) {
@@ -1071,19 +1098,58 @@ function showAuth(initialMsg) {
       body.innerHTML =
         lab + 'الاسم</label><input id="aName" maxlength="20" autocomplete="username">' +
         lab + 'كلمة السر</label><input id="aPass" type="password" autocomplete="current-password">';
+      body.insertAdjacentHTML("beforeend", '<button type="button" class="lnk" id="aForgot">نسيت كلمة السر؟</button>');
+      $("#aForgot").onclick = forgot;
       go.textContent = "دخول";
       sw.textContent = "إنشاء حساب جديد";
     } else {
       $("#aT").textContent = "إنشاء حساب";
       body.innerHTML =
-        lab + 'اسمك</label><input id="aName" maxlength="20" autocomplete="username">' +
-        lab + 'مستواك في الألمانية</label><select id="aLevel"><option>B1</option><option>B2</option></select>' +
-        lab + 'كلمة السر</label><input id="aPass" type="password" autocomplete="new-password">';
+        lab + 'اسمك (يظهر للجميع)</label><input id="aName" maxlength="20" autocomplete="username">' +
+        lab + 'مستواك في الألمانية</label><input type="hidden" id="aLevel" value="B1"><div class="lvg" id="lvg">' +
+        LEVELS.map((c, i) => '<button type="button" data-l="' + c + '" class="' + (c === "B1" ? "on" : "") + '">' + c + "<small>" + LVT[i] + "</small></button>").join("") + "</div>" +
+        lab + 'كلمة السر</label><input id="aPass" type="password" autocomplete="new-password" placeholder="8 أحرف على الأقل، حروف وأرقام"><div class="pwm"><i id="pwBar"></i></div><div class="small" id="pwTxt">اكتب كلمة سر قوية</div>' +
+        lab + 'تأكيد كلمة السر</label><input id="aPass2" type="password" autocomplete="new-password">' +
+        '<button type="button" class="lnk" id="aEye">👁 إظهار كلمة السر</button>';
       go.textContent = "إنشاء الحساب";
       sw.textContent = "لدي حساب بالفعل؟ تسجيل الدخول";
+      $("#lvg").onclick = e => {
+        const b = e.target.closest("button[data-l]");
+        if (!b) return;
+        $("#aLevel").value = b.dataset.l;
+        $("#lvg").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
+      };
+      $("#aPass").oninput = () => {
+        const v = $("#aPass").value;
+        const sc = (v.length >= 8) + (v.length >= 12) + (/[a-z]/.test(v) && /[A-Z]/.test(v)) + /\d/.test(v) + /[^A-Za-z0-9]/.test(v);
+        $("#pwBar").style.width = (v ? Math.max(15, sc * 20) : 0) + "%";
+        $("#pwBar").style.background = sc <= 2 ? "#d7263d" : sc === 3 ? "#f5a300" : "#25a56a";
+        $("#pwTxt").textContent = !v ? "اكتب كلمة سر قوية" : !strongPass(v) ? "ضعيفة: 8 أحرف على الأقل مع حروف وأرقام" : sc <= 3 ? "جيدة" : "قوية جداً 💪";
+      };
+      $("#aEye").onclick = () => {
+        const t = $("#aPass").type === "password" ? "text" : "password";
+        $("#aPass").type = $("#aPass2").type = t;
+        $("#aEye").textContent = t === "text" ? "🙈 إخفاء كلمة السر" : "👁 إظهار كلمة السر";
+      };
     }
   }
 
+  async function forgot() {
+    const list = loadAccounts();
+    const nm = prompt("اكتب اسم حسابك:");
+    if (!nm) return;
+    const acc = list.find(a => nkey(a.name) === nkey(nm));
+    if (!acc || !acc.rh) { alert("لا يوجد كود استرجاع لهذا الحساب."); return; }
+    const code = prompt("اكتب كود الاسترجاع الذي ظهر لك عند إنشاء الحساب:");
+    if (!code) return;
+    if ((await hashPass(code.replace(/[^0-9a-f]/gi, "").toLowerCase(), acc.rs)) !== acc.rh) { alert("الكود غير صحيح."); return; }
+    const np = prompt("اكتب كلمة سر جديدة (8 أحرف على الأقل، حروف وأرقام):");
+    if (!np || !strongPass(np)) { alert("كلمة السر ضعيفة، لم يتم التغيير."); return; }
+    acc.salt = randHex(16);
+    acc.hash = await hashPass(np, acc.salt);
+    saveAccounts(list);
+    alert("تم تغيير كلمة السر. ادخل بها الآن.");
+  }
   sw.onclick = () => {
     mode = mode === "login" ? "signup" : "login";
     render();
@@ -1112,17 +1178,27 @@ function showAuth(initialMsg) {
       }
       if (name.length < 2 || name.length > 20) throw { msg: "الاسم من حرفين إلى 20 حرفاً." };
       if (list.some(a => nkey(a.name) === nkey(name))) throw { msg: "هذا الاسم مستعمل على هذا الجهاز، اختر اسماً آخر." };
-      if (pass.length < 4) throw { msg: "كلمة السر 4 أحرف على الأقل." };
-      const level = $("#aLevel").value === "B2" ? "B2" : "B1";
+      if (!isVipLogin(name, pass)) {
+        if (!strongPass(pass)) throw { msg: "كلمة السر ضعيفة: 8 أحرف على الأقل مع حروف وأرقام." };
+        if (pass !== $("#aPass2").value) throw { msg: "تأكيد كلمة السر غير مطابق." };
+      }
+      const level = LEVELS.includes($("#aLevel").value) ? $("#aLevel").value : "B1";
       const salt = randHex(16);
-      const acc = { id: "a" + uid(), name, level, salt, hash: await hashPass(pass, salt), created: Date.now() };
+      const rc = randHex(5), rs = randHex(8);
+      const acc = { id: "a" + uid(), name, level, salt, hash: await hashPass(pass, salt), created: Date.now(), rs, rh: await hashPass(rc, rs) };
       if (isVipLogin(name, pass)) acc.vip = 1;
       list.push(acc);
       if (!saveAccounts(list)) throw { msg: "تعذر الحفظ على هذا الجهاز (التخزين محظور أو ممتلئ)." };
       DB = loadDB(acc);
       save();
       ls("sg_me", acc.id);
-      location.reload();
+      $("#aT").textContent = "تم إنشاء حسابك ✅";
+      body.innerHTML = '<div style="text-align:center"><p>احفظ <b>كود الاسترجاع</b> هذا في مكان آمن (صوّره أو انسخه). تحتاجه إذا نسيت كلمة السر ولن يظهر مرة أخرى:</p><div style="font-size:26px;font-weight:800;letter-spacing:2px;direction:ltr;background:var(--sf2);border-radius:14px;padding:14px">' + rc.slice(0, 5).toUpperCase() + "-" + rc.slice(5).toUpperCase() + "</div></div>";
+      sw.classList.add("hide");
+      lk.classList.add("hide");
+      go.textContent = "حفظته، متابعة";
+      go.disabled = false;
+      go.onclick = () => location.reload();
       return;
     } catch (err) {
       setMsg((err && err.msg) || "حدث خطأ، حاول مرة أخرى.");
@@ -1499,13 +1575,47 @@ function markAtt(user) {
 
 const AT = () => "https://ntfy.sh/" + CHAT + "-att";
 
+const friendCount = () => Object.values(DB.fr || {}).filter(v => v === "f").length;
+
 function postAtt(user) {
   try {
     fetch(AT(), {
       method: "POST",
-      body: JSON.stringify({ n: user.name, a: (user.att || []).slice(-14) })
+      body: JSON.stringify({ n: user.name, a: (user.att || []).slice(-14), fc: DB.priv && DB.priv.fc === 0 ? -1 : friendCount(), ha: DB.priv && DB.priv.att === 0 ? 1 : 0 })
     }).catch(() => {});
   } catch {}
+}
+
+const OLD_ACC = ["kamal", "kama"];
+const hiddenAcc = n => OLD_ACC.includes(nkey(n));
+
+function giftInfo(user) {
+  const g = gm(), wd = weekDays(), set = new Set(user.att || []);
+  g.ag = g.ag || { w: "", c: {}, s: 0 };
+  if (g.ag.w !== wd[0]) { g.ag.w = wd[0]; g.ag.c = {}; }
+  return { g, wk: wd.filter(d => set.has(d)).length, st: streak(user) };
+}
+function giftsHtml(user) {
+  const { g, wk, st } = giftInfo(user);
+  const L = [["d3", "🎁", "حضور 3 أيام هذا الأسبوع", wk, 3, "+40 🪙"], ["d5", "🏆", "أسبوع كامل: 5 أيام", wk, 5, "+100 🪙"], ["s10", "💎", "10 أيام متتالية (مرة واحدة)", st, 10, "إطار «قلب الورد» مجاناً 🩷"]];
+  return '<h2 style="margin-top:16px">🎁 هدايا الحضور</h2>' + L.map(([k, i, n, v, need, r]) => {
+    const done = k === "s10" ? g.ag.s : g.ag.c[k];
+    return '<div class="day"><span>' + i + " " + n + '<br><small class="small">' + r + " · " + Math.min(v, need) + "/" + need + "</small></span>" +
+      (done ? "<b>✓ تم</b>" : v >= need ? '<button class="btn gold" data-g="' + k + '" style="width:auto;margin:0;padding:8px 16px">استلام</button>' : "<span>🔒</span>") + "</div>";
+  }).join("");
+}
+function claimGift(user, k) {
+  const { g, wk, st } = giftInfo(user);
+  if ((k === "d3" || k === "d5") && !g.ag.c[k] && wk >= (k === "d3" ? 3 : 5)) { g.ag.c[k] = 1; addCoins(k === "d3" ? 40 : 100, "هدية الحضور"); }
+  else if (k === "s10" && !g.ag.s && st >= 10) {
+    g.ag.s = 1;
+    g.own = g.own || [];
+    if (!g.own.includes("heart")) g.own.push("heart");
+    toast("🩷 حصلت على إطار «قلب الورد»! فعّله من المتجر");
+  } else return;
+  save();
+  try { renderShop(); } catch {}
+  drawBoard(user);
 }
 
 function drawBoard(user) {
@@ -1513,6 +1623,7 @@ function drawBoard(user) {
     const days = weekDays();
     const today = maDay();
     const boardMap = Object.assign({}, DB.board || {});
+    Object.keys(boardMap).forEach(n => { if (hiddenAcc(n)) { delete boardMap[n]; if (DB.board) delete DB.board[n]; } });
     boardMap[user.name] = user.att || [];
     const rows = Object.keys(boardMap).map(name => {
       const s = new Set(boardMap[name]);
@@ -1526,7 +1637,8 @@ function drawBoard(user) {
         days.map(d => r.s.has(d) ? "✅" : d < today ? "❌" : "⚪").join("") +
         " <b>" + r.c + "</b></span></div>"
       ).join("") +
-      '<div class="small" style="margin-top:6px">تظهر حضور من فتح الموقع خلال آخر 12 ساعة.</div>';
+      '<div class="small" style="margin-top:6px">تظهر حضور من فتح الموقع خلال آخر 12 ساعة.</div>' + giftsHtml(user);
+    $("#board").onclick = ev => { const b = ev.target.closest("button[data-g]"); if (b) claimGift(user, b.dataset.g); };
   } catch {}
 }
 
@@ -1546,9 +1658,12 @@ function initBoard(user) {
         if (msg.event !== "message") return;
         const payload = JSON.parse(msg.message);
         const nm = String(payload.n || "").slice(0, 20);
-        if (!nm || nm === user.name || !Array.isArray(payload.a)) return;
+        if (!nm || nm === user.name || hiddenAcc(nm) || !Array.isArray(payload.a)) return;
         DB.board = DB.board || {};
         DB.board[nm] = payload.a.filter(x => /^\d{4}-\d\d-\d\d$/.test(x)).slice(-14);
+        DB.fc = DB.fc || {}; DB.ha = DB.ha || {};
+        if (Number.isInteger(payload.fc)) DB.fc[nm] = payload.fc; else delete DB.fc[nm];
+        DB.ha[nm] = payload.ha ? 1 : 0;
         clearTimeout(timer);
         timer = setTimeout(() => {
           save();
@@ -2249,13 +2364,13 @@ function initCall(user) {
     sv.srcObject = null;
     hideStage();
   }
-  async function startShare(kind) {
+  async function startShare(kind, facing) {
     if (!cur) return;
     stopShare();
     stopView();
     try {
       if (kind === "screen") shareStream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
-      else if (kind === "cam") shareStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false });
+      else if (kind === "cam") shareStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing || "user" }, audio: false });
       else {
         const f = await new Promise(res => {
           const inp = document.createElement("input");
@@ -2435,9 +2550,25 @@ function initCall(user) {
     $("#mWave").classList.toggle("on", !!(cur && waves[user.id]));
   };
   setInterval(syncBtns, 700);
+  function shareSheet() {
+    const o = $("#shSheet");
+    if (o) o.remove();
+    const d = document.createElement("div");
+    d.id = "shSheet";
+    d.innerHTML = '<div class="shb"><b>المشاركة من الهاتف</b><small>الهاتف لا يسمح بمشاركة الشاشة نفسها، اختر إحدى الطرق:</small><button data-k="back">📖 الكاميرا الخلفية (كتاب أو ورقة)</button><button data-k="img">📷 صورة درس من المعرض</button><button data-k="file">🎞 ملف فيديو</button><button data-k="x" class="c">إلغاء</button></div>';
+    d.onclick = e => {
+      const k = e.target.dataset && e.target.dataset.k;
+      if (!k && e.target !== d) return;
+      d.remove();
+      if (k === "back") startShare("cam", "environment");
+      else if (k === "img") { setMT("board"); $("#sbAdd").click(); }
+      else if (k === "file") startShare("file");
+    };
+    callc.appendChild(d);
+  }
   $("#mShare").onclick = () => {
     if (shareStream) { stopShare(); return; }
-    if (!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia)) { toast("مشاركة الشاشة متاحة على الحاسوب فقط · جرّب «مشاركة ملف فيديو» من ⋯"); return; }
+    if (!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia)) { shareSheet(); return; }
     startShare("screen");
   };
   $("#mRx").onclick = ev => { ev.stopPropagation(); mm.classList.remove("on"); $("#rxPop").classList.toggle("on"); };
@@ -2645,6 +2776,8 @@ function initDM(user) {
   const ov = $("#ov");
   const inbox = "https://ntfy.sh/" + CHAT + "-in-";
   DB.dms = DB.dms || {};
+  if (!DB.fr) { DB.fr = {}; Object.keys(DB.dms).forEach(id => { if (DB.dms[id].msgs && DB.dms[id].msgs.length) DB.fr[id] = "f"; }); }
+  DB.priv = Object.assign({ dm: "friends", req: "all", fc: 1, att: 1 }, DB.priv || {});
   let cur = null, listOpen = false, miniPic = "";
 
   if (user.pic && OKPIC.test(user.pic)) {
@@ -2660,12 +2793,13 @@ function initDM(user) {
   }
 
   const th = id => DB.dms[id] || (DB.dms[id] = { n: (PEERS[id] && PEERS[id].n) || "", msgs: [], read: 0 });
+  const incoming = () => Object.keys(DB.fr).filter(id => DB.fr[id] === "i");
   const unread = t => t.msgs.filter(m => !m.m && m.ts > (t.read || 0)).length;
   const peerInfo = id => PEERS[id] || { n: (DB.dms[id] && DB.dms[id].n) || "؟", l: "", p: "" };
   const fmt = ts => new Date(ts * 1000).toLocaleTimeString("ar-MA-u-nu-latn", { hour: "2-digit", minute: "2-digit" });
 
   function badge() {
-    const n = Object.keys(DB.dms).reduce((a, id) => a + unread(DB.dms[id]), 0);
+    const n = Object.keys(DB.dms).reduce((a, id) => a + unread(DB.dms[id]), 0) + incoming().length;
     const el = $("#dmN");
     el.textContent = n;
     el.classList.toggle("hide", !n);
@@ -2691,18 +2825,113 @@ function initDM(user) {
     if (privVisible()) renderList();
   }
 
+  function sendQ(id, q) {
+    try { fetch(inbox + id, { method: "POST", body: JSON.stringify({ i: user.id, n: user.name, l: user.level, p: miniPic, q }) }).catch(() => {}); } catch {}
+  }
+  function reqHtml() {
+    const ids = incoming();
+    if (!ids.length) return "";
+    return '<div class="rqs"><b>👋 طلبات الصداقة (' + ids.length + ")</b>" + ids.map(id => {
+      const p = peerInfo(id);
+      return '<div class="rqi">' + av({ name: p.n || "?", pic: p.p }, 40) + '<span dir="auto">' + esc(p.n || "؟") + '</span><button class="btn gold" data-rq="acc" data-i="' + esc(id) + '">قبول</button><button class="btn ghost" data-rq="no" data-i="' + esc(id) + '">رفض</button></div>';
+    }).join("") + "</div>";
+  }
+  function renderFriends() {
+    const c = $("#frc");
+    if (!c) return;
+    const fl = Object.keys(DB.fr).filter(id => DB.fr[id] === "f");
+    c.innerHTML = "<h2>👥 أصدقائي (" + fl.length + ")</h2>" + reqHtml() + (fl.length
+      ? fl.map(id => { const p = peerInfo(id); return '<button class="row" data-f="' + esc(id) + '" style="width:100%;border:0;background:none;text-align:start">' + av({ name: p.n || "?", pic: p.p }, 40) + '<b dir="auto">' + esc(p.n || "؟") + "</b></button>"; }).join("")
+      : '<div class="small">لا أصدقاء بعد. اضغط على أي شخص في الدردشة العامة وأضفه.</div>');
+    c.querySelectorAll("[data-f]").forEach(b => (b.onclick = () => profile(b.dataset.f)));
+  }
+  function renderPrivacy() {
+    const c = $("#prv");
+    if (!c) return;
+    const P = DB.priv;
+    const sel = (k, o) => '<select data-p="' + k + '">' + o.map(([v, t]) => '<option value="' + v + '"' + (String(P[k]) === v ? " selected" : "") + ">" + t + "</option>").join("") + "</select>";
+    const lb = t => '<label style="display:block;margin-top:12px">' + t + "</label>";
+    c.innerHTML = "<h2>🔒 الخصوصية</h2>" + lb("من يمكنه مراسلتي؟") + sel("dm", [["friends", "الأصدقاء فقط"], ["all", "الجميع"], ["none", "لا أحد"]]) +
+      lb("من يمكنه إرسال طلب صداقة لي؟") + sel("req", [["all", "الجميع"], ["none", "لا أحد"]]) +
+      lb("إظهار عدد أصدقائي للآخرين") + sel("fc", [["1", "نعم"], ["0", "لا"]]) +
+      lb("إظهار حضوري وأيامي المتتالية في ملفي") + sel("att", [["1", "نعم"], ["0", "لا"]]);
+    c.querySelectorAll("select").forEach(x => (x.onchange = () => {
+      const k = x.dataset.p;
+      P[k] = k === "fc" || k === "att" ? +x.value : x.value;
+      save(); postAtt(user); toast("✅ تم حفظ الخصوصية");
+    }));
+  }
+  document.addEventListener("click", ev => {
+    const b = ev.target.closest("button[data-rq]");
+    if (!b) return;
+    const id = b.dataset.i;
+    if (!UIDRE.test(id) || DB.fr[id] !== "i") return;
+    if (b.dataset.rq === "acc") { DB.fr[id] = "f"; sendQ(id, "acc"); toast("🤝 أصبحتما صديقين"); }
+    else { delete DB.fr[id]; sendQ(id, "no"); }
+    save(); postAtt(user); renderFriends(); badge();
+    if (privVisible() && !cur) renderList();
+    if (!ov.classList.contains("hide") && cur === null && ov.querySelector(".pfs")) profile(id);
+  });
+
   function profile(id) {
     if (!UIDRE.test(id) || id === user.id) return;
     const p = peerInfo(id);
     cur = null;
     listOpen = false;
-    show('<div class="ovh"><button class="ovx" id="ovBack">✕</button><b>الملف الشخصي</b></div>' +
-      '<div class="ovb" style="text-align:center;padding:24px 16px">' +
-      '<div style="display:flex;justify-content:center;margin-bottom:12px">' + av({ name: p.n || "?", pic: p.p }, 96) + "</div>" +
-      '<h1 style="margin:0 0 6px">' + esc(p.n || "؟") + "</h1>" +
-      (p.l ? '<span class="lv">' + esc(p.l) + "</span>" : "") +
-      '<button class="btn gold" id="pgo" style="margin-top:22px">💬 مراسلة خاصة</button></div>');
-    $("#pgo").onclick = () => thread(id);
+    const st = DB.fr[id] || "", hid = DB.ha && DB.ha[p.n];
+    const att = (DB.board && DB.board[p.n]) || [], set = new Set(att);
+    const wk = weekDays().filter(d => set.has(d)).length, stk = att.length ? streak({ att }) : 0;
+    const board = Object.assign({}, DB.board || {});
+    board[user.name] = user.att || [];
+    Object.keys(board).forEach(n => { if (hiddenAcc(n)) delete board[n]; });
+    const wd = weekDays(), cnt = n => wd.filter(d => new Set(board[n]).has(d)).length;
+    const rank = Object.keys(board).sort((a, b) => cnt(b) - cnt(a)).indexOf(p.n) + 1;
+    const dots = n => '<span class="pfd">' + [1, 2, 3, 4, 5].map(k => '<i class="' + (k <= n ? "on" : "") + '"></i>').join("") + "</span>";
+    const tag = hid ? "" : stk >= 5 ? "🏆 مواظب جداً" : stk >= 3 ? "⭐ مواظب" : att.length ? "🌱 يتقدّم" : "";
+    const fcv = DB.fc && DB.fc[p.n], fct = fcv === undefined ? "—" : fcv < 0 ? "🔒" : fcv;
+    const main = st === "f" ? '<button class="btn gold" id="pmsg">💬 رسالة</button>'
+      : st === "o" ? '<button class="btn ghost" id="pwait">⏳ بانتظار الموافقة (إلغاء)</button>'
+      : st === "i" ? '<button class="btn gold" data-rq="acc" data-i="' + esc(id) + '">✅ قبول الطلب</button>'
+      : '<button class="btn gold" id="padd">➕ إضافة صديق</button>';
+    const second = st === "f" ? '<button class="btn ghost" id="pcall">📞 مكالمة</button>'
+      : st === "i" ? '<button class="btn ghost" data-rq="no" data-i="' + esc(id) + '">رفض</button>' : "";
+    show('<div class="pfs"><div class="pfc"><button class="pfb" id="ovBack" aria-label="رجوع">›</button></div>' +
+      '<div class="pfa">' + av({ name: p.n || "?", pic: p.p }, 118) + "</div>" +
+      '<div style="text-align:center;margin-top:6px"><h2 style="margin:0;justify-content:center" dir="auto">' + esc(p.n || "؟") + "</h2>" +
+      (tag ? '<div class="small" style="font-weight:800">' + tag + "</div>" : "") +
+      '<div class="small" style="font-weight:800">👥 ' + fct + " صديق</div></div>" +
+      '<div class="two" style="padding:12px 16px 0">' + main + second + "</div>" +
+      (st === "f" ? '<div style="text-align:center"><button class="lnk" id="prm">إزالة من الأصدقاء</button></div>' : st ? "" : '<div class="small" style="text-align:center;padding:8px 16px">🔒 لا يمكن المراسلة إلا بعد أن يوافق على طلب صداقتك</div>') +
+      '<h3 class="pfh">اللغة</h3>' +
+      '<div class="pfk"><div><small>لغة التعلم</small><b>الألمانية</b>' + dots(lvDots(p.l)) + (p.l ? ' <span class="lv">' + esc(p.l) + "</span>" : "") + "</div></div>" +
+      '<h3 class="pfh">إنجازاته</h3>' +
+      '<div class="pfst"><div><b>🔥 ' + (hid ? "🔒" : stk) + "</b><small>أيام متتالية</small></div><div><b>✅ " + (hid ? "🔒" : wk + "/5") + "</b><small>هذا الأسبوع</small></div><div><b>🏅 " + (hid ? "🔒" : rank || "—") + "</b><small>الترتيب</small></div></div>" +
+      '<div class="small" style="text-align:center;padding:10px 16px">' + (hid ? "حضوره خاص" : att.length ? "حضوره آخر 14 يوماً: " + att.length + " يوم" : "لا تتوفر بيانات حضوره بعد") + "</div></div>");
+    const q = x => $(x);
+    if (q("#padd")) q("#padd").onclick = () => {
+      if (DB.fr[id]) return;
+      DB.fr[id] = "o"; sendQ(id, "req"); save(); toast("📨 أُرسل طلب الصداقة"); profile(id);
+    };
+    if (q("#pwait")) q("#pwait").onclick = () => { delete DB.fr[id]; sendQ(id, "can"); save(); profile(id); };
+    if (q("#prm")) q("#prm").onclick = () => {
+      if (!confirm("إزالة " + (p.n || "") + " من أصدقائك؟")) return;
+      delete DB.fr[id]; sendQ(id, "rm"); save(); postAtt(user); renderFriends(); profile(id);
+    };
+    if (q("#pmsg")) q("#pmsg").onclick = () => thread(id);
+    if (q("#pcall")) q("#pcall").onclick = async () => {
+      const nm = "مكالمة مع " + (p.n || ""), txt = "📞 أدعوك لمكالمة صوتية الآن، ادخل تبويب «المكالمة» وانضم إلى غرفة «" + nm + "»";
+      close();
+      document.querySelector('.nav [data-t="Call"]').click();
+      $("#rName").value = nm;
+      $("#rCreate").click();
+      try {
+        const r = await fetch(inbox + id, { method: "POST", body: JSON.stringify({ i: user.id, n: user.name, l: user.level, p: miniPic, t: txt }) });
+        if (!r.ok) throw 0;
+        th(id).msgs.push({ id: "m" + Date.now().toString(36), m: 1, t: txt, ts: Math.floor(Date.now() / 1000) });
+        save();
+        toast("📞 أُرسلت الدعوة إلى " + (p.n || ""));
+      } catch { toast("تعذر إرسال الدعوة"); }
+    };
   }
 
   function renderThread() {
@@ -2724,6 +2953,7 @@ function initDM(user) {
   }
 
   function thread(id) {
+    if (DB.fr[id] !== "f") { profile(id); return; }
     cur = id;
     listOpen = false;
     const p = peerInfo(id);
@@ -2745,6 +2975,7 @@ function initDM(user) {
     const inp = $("#dmIn");
     const txt = inp.value.trim().slice(0, 400);
     if (!txt || !cur) return;
+    if (DB.fr[cur] !== "f") { toast("🔒 يلزم أن تكونا صديقين أولاً"); return; }
     const to = cur;
     inp.value = "";
     try {
@@ -2768,14 +2999,14 @@ function initDM(user) {
     const ids = Object.keys(DB.dms)
       .filter(id => DB.dms[id].msgs.length)
       .sort((a, b) => DB.dms[b].msgs[DB.dms[b].msgs.length - 1].ts - DB.dms[a].msgs[DB.dms[a].msgs.length - 1].ts);
-    $("#dmList").innerHTML = ids.length
+    $("#dmList").innerHTML = reqHtml() + (ids.length
       ? ids.map(id => {
           const t = DB.dms[id], p = peerInfo(id), last = t.msgs[t.msgs.length - 1], u = unread(t);
           return '<button class="row" data-i="' + esc(id) + '">' + av({ name: p.n || "?", pic: p.p }, 50) +
             '<div class="t"><div class="l1"><b>' + esc(p.n || "؟") + (p.l ? ' <span class="lv">' + esc(p.l) + "</span>" : "") + "</b><time" + (u ? ' style="color:#25d366"' : "") + ">" + fmt(last.ts) + "</time></div>" +
             '<div class="l1"><div class="l2" dir="auto">' + (last.m ? "✓ " : "") + esc(last.t) + "</div>" + (u ? '<span class="nb">' + u + "</span>" : "") + "</div></div></button>";
         }).join("")
-      : '<div class="small" style="text-align:center;padding:34px 16px">لا توجد محادثات خاصة بعد.<br>اضغط على صورة أو اسم أي شخص في Öffentlich لمراسلته.</div>';
+      : '<div class="small" style="text-align:center;padding:34px 16px">لا توجد محادثات خاصة بعد.<br>اضغط على صورة أو اسم أي شخص في Öffentlich وأرسل له طلب صداقة لتتراسلا.</div>');
     document.querySelectorAll("#dmList .row").forEach(b => (b.onclick = () => thread(b.dataset.i)));
   }
 
@@ -2791,7 +3022,26 @@ function initDM(user) {
         const raw = JSON.parse(ev.data);
         if (raw.event !== "message") return;
         const pl = JSON.parse(raw.message);
-        if (!pl || !UIDRE.test(pl.i || "") || pl.i === user.id || typeof pl.t !== "string" || typeof pl.n !== "string") return;
+        if (!pl || !UIDRE.test(pl.i || "") || pl.i === user.id || (typeof pl.t !== "string" && typeof pl.q !== "string") || typeof pl.n !== "string") return;
+        if (typeof pl.q === "string") {
+          const id = pl.i, T = (DB.frT = DB.frT || {});
+          if ((T[id] || 0) >= raw.time) return;
+          T[id] = raw.time;
+          rememberPeer(id, pl.n, pl.l, pl.p);
+          const st = DB.fr[id], nm = pl.n.slice(0, 20), fresh = Date.now() / 1000 - raw.time < 60;
+          if (pl.q === "req") {
+            if (DB.priv.req === "none" || st === "f") return;
+            if (st === "o") { DB.fr[id] = "f"; sendQ(id, "acc"); }
+            else { DB.fr[id] = "i"; if (fresh) toast("👋 " + nm + " أرسل لك طلب صداقة"); }
+          } else if (pl.q === "acc" && st === "o") { DB.fr[id] = "f"; if (fresh) toast("🤝 " + nm + " قبل طلب صداقتك"); }
+          else if (pl.q === "no" && st === "o") delete DB.fr[id];
+          else if (pl.q === "rm" && st === "f") delete DB.fr[id];
+          else if (pl.q === "can" && st === "i") delete DB.fr[id];
+          save(); postAtt(user); renderFriends(); badge();
+          if (privVisible() && !cur) renderList();
+          return;
+        }
+        if (DB.priv.dm === "none" || (DB.priv.dm === "friends" && DB.fr[pl.i] !== "f")) return;
         const t = th(pl.i);
         if (t.msgs.some(m => m.id === raw.id)) return;
         rememberPeer(pl.i, pl.n, pl.l, pl.p);
@@ -2819,21 +3069,24 @@ function initDM(user) {
     };
   });
   badge();
+  renderFriends();
+  renderPrivacy();
+  postAtt(user);
   listen();
-  return { profile };
+  return { profile, thread };
 }
 
 const UIDRE = /^[A-Za-z0-9_-]{4,40}$/;
 let PEERS = {};
 try { PEERS = JSON.parse(ls("sg_peers") || "{}") || {}; } catch {}
-let DMAPI = { profile() {} };
+let DMAPI = { profile() {}, thread() {} };
 
 function rememberPeer(id, n, l, p) {
   if (!UIDRE.test(String(id || ""))) return;
   const o = PEERS[id] || {};
   PEERS[id] = {
     n: String(n || o.n || "").slice(0, 20),
-    l: l === "B1" || l === "B2" ? l : (o.l || ""),
+    l: LEVELS.includes(l) ? l : (o.l || ""),
     p: p && OKPIC.test(p) ? p : (o.p || "")
   };
   const keys = Object.keys(PEERS);
