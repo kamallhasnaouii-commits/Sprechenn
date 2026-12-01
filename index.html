@@ -53,6 +53,11 @@ body.inchat{overflow:hidden}
 #vPub{flex:1;min-height:0;display:flex;flex-direction:column}
 #vPub.hide,#vPriv.hide{display:none!important}
 #vPriv{flex:1;overflow-y:auto;background:var(--sf)}
+#vReq{flex:1;overflow-y:auto;background:var(--sf);padding:6px 14px 20px}
+#vReq.hide{display:none!important}
+#vReq h3{margin:14px 0 4px;font-size:15px}
+#vReq .rqe{text-align:center;padding:34px 16px}
+#vReq .rqi{padding:8px 0;border-bottom:1px solid var(--line);margin:0}
 #cSt{flex:none;padding:5px 12px!important;background:#fff3c4;color:#54410a;font-size:12px;text-align:center}
 body.dk #cSt{background:#182229;color:#8696a0}
 #msgs,.ovb{background-color:var(--wall);background-image:radial-gradient(#0000000a 1.2px,transparent 1.5px),radial-gradient(#0000000a 1.2px,transparent 1.5px);background-size:26px 26px;background-position:0 0,13px 13px}
@@ -461,13 +466,14 @@ body.dk .ovh{background:#1f2c34!important}
     <div class="card" id="wList"></div>
   </section>
   <section id="tChat" class="tab hide">
-    <div class="chips" id="chips"><button class="chip on" data-v="pub">Öffentlich</button><button class="chip" data-v="priv">Privat <span class="nb hide" id="dmN"></span></button></div>
+    <div class="chips" id="chips"><button class="chip on" data-v="pub">Öffentlich</button><button class="chip" data-v="priv">Privat <span class="nb hide" id="dmN"></span></button><button class="chip" data-v="req">الطلبات <span class="nb hide" id="rqN"></span></button></div>
     <div id="vPub">
       <div class="small" id="cSt" style="text-align:center;padding:8px 12px">دردشة مفتوحة للجميع · الرسائل 12 ساعة · الصور 3 ساعات</div>
       <div id="msgs"></div>
       <div class="comp"><button id="cImg" aria-label="صورة">📷</button><textarea id="cIn" rows="1" maxlength="400" placeholder="اكتب رسالة…"></textarea><button id="cSend" aria-label="إرسال"><svg viewBox="0 0 24 24"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg></button></div>
     </div>
     <div id="vPriv" class="hide"><div id="dmList"></div></div>
+    <div id="vReq" class="hide"><div id="rqList"></div></div>
   </section>
   <section id="tShop" class="tab hide"></section>
   <section id="tSet" class="tab hide">
@@ -2273,14 +2279,33 @@ function initCall(user) {
   };
 
   // ===== مشاركة الشاشة / الكاميرا / ملف فيديو (WebRTC مباشر) =====
-  const ICE = { iceServers: [{ urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] }] };
+  // ⚙️ إعداد TURN (يلزم لتعمل الغرف بين كل الشبكات، خصوصاً شبكات الهاتف). سجّل مجاناً في metered.ca ثم ضع: "اسم-التطبيق|API_KEY"
+  const TURN_CFG = { metered: "", urls: "", username: "", credential: "" };
+  const ICE = { iceServers: [{ urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302", "stun:stun.cloudflare.com:3478"] }] };
+  (async () => {
+    try {
+      if (TURN_CFG.urls) ICE.iceServers.push({ urls: TURN_CFG.urls.split(","), username: TURN_CFG.username, credential: TURN_CFG.credential });
+      if (TURN_CFG.metered.includes("|")) {
+        const [app, key] = TURN_CFG.metered.split("|");
+        const r = await fetch("https://" + app + ".metered.live/api/v1/turn/credentials?apiKey=" + key);
+        const l = await r.json();
+        if (Array.isArray(l)) ICE.iceServers.push(...l);
+      }
+    } catch {}
+  })();
   const sv = $("#stgV"), stg = $("#stg"), stgCap = $("#stgCap"), pcsOut = {};
   let curKind = "screen", shareStream = null, shareTimer = 0, pcIn = null, sharerId = "", fileVid = null;
   const sigPost = (to, t, d, k) => {
     if (!cur) return;
     try { fetch(callTopicUrl, { method: "POST", body: JSON.stringify({ i: user.id, n: user.name, r: cur.r, sg: { to, t, d, k } }) }).catch(() => {}); } catch {}
   };
-  const slim = sdp => (sdp.length < 3300 ? sdp : sdp.split("\r\n").filter(l => !(l.indexOf("a=candidate") === 0 && (/ [0-9a-f]{0,4}:[0-9a-f:]+ \d+ typ/i.test(l) || / tcp /i.test(l)))).join("\r\n"));
+  const slim = sdp => sdp.split("\r\n").filter(l => !(/^a=extmap/.test(l) || (l.indexOf("a=candidate") === 0 && (/ [0-9a-f]{0,4}:[0-9a-f:]+ \d+ typ/i.test(l) || / tcp /i.test(l))))).join("\r\n");
+  const prefer = pc => pc.getTransceivers().forEach(t => {
+    try {
+      const k = t.receiver.track.kind, c = RTCRtpReceiver.getCapabilities(k).codecs.filter(x => (k === "audio" ? /opus/i : /vp8/i).test(x.mimeType));
+      if (c.length) t.setCodecPreferences(c);
+    } catch {}
+  });
   const gathered = pc => new Promise(res => {
     if (pc.iceGatheringState === "complete") return res();
     const t = setTimeout(res, 3000);
@@ -2307,6 +2332,7 @@ function initCall(user) {
       if (pcsOut[vid]) pcsOut[vid].close();
       const pc = (pcsOut[vid] = new RTCPeerConnection(ICE));
       shareStream.getTracks().forEach(t => pc.addTrack(t, shareStream));
+      prefer(pc);
       await pc.setLocalDescription(await pc.createOffer());
       await gathered(pc);
       sigPost(vid, "o", slim(pc.localDescription.sdp));
@@ -2321,6 +2347,7 @@ function initCall(user) {
         sv.play && sv.play().catch(() => {});
       };
       await pc.setRemoteDescription({ type: "offer", sdp });
+      prefer(pc);
       await pc.setLocalDescription(await pc.createAnswer());
       await gathered(pc);
       sigPost(sid, "a", slim(pc.localDescription.sdp));
@@ -2333,8 +2360,10 @@ function initCall(user) {
     if (g.t === "q") {
       if (shareStream) sigPost(pl.i, "on", 0, curKind);
       if (camStream) sigC(pl.i, "on");
+      sigA(pl.i, "on");
       return;
     }
+    if (g.a) { onSigA(pl); return; }
     if (g.c) { onSigC(msg, pl, nm); return; }
     if (g.t === "on") {
       if (shareStream) return;
@@ -2409,7 +2438,7 @@ function initCall(user) {
       (camStream ? '<button data-a="flip">🔄 تبديل الكاميرا (أمامية/خلفية)</button>' : "") +
       (fs ? '<button data-a="fs">⛶ ملء الشاشة</button>' : "") +
       (pip ? '<button data-a="pip">🗗 صورة داخل صورة</button>' : "") +
-      '<button data-a="win">↗ فتح في نافذة منفصلة</button><button data-a="re">🔄 إعادة تحميل الغرفة</button>';
+      '<button data-a="re">🔄 إعادة اتصال الصوت</button>';
   }
   $("#mDots").onclick = ev => { ev.stopPropagation(); renderMenu(); mm.classList.toggle("on"); };
   mm.onclick = ev => {
@@ -2466,6 +2495,7 @@ function initCall(user) {
       if (cOut[vid]) cOut[vid].close();
       const pc = (cOut[vid] = new RTCPeerConnection(ICE));
       camStream.getTracks().forEach(t => pc.addTrack(t, camStream));
+      prefer(pc);
       await pc.setLocalDescription(await pc.createOffer());
       await gathered(pc);
       sigC(vid, "o", slim(pc.localDescription.sdp));
@@ -2477,6 +2507,7 @@ function initCall(user) {
       const pc = (cIn[sid] = new RTCPeerConnection(ICE));
       pc.ontrack = e => tile(sid, name, e.streams[0], false);
       await pc.setRemoteDescription({ type: "offer", sdp });
+      prefer(pc);
       await pc.setLocalDescription(await pc.createAnswer());
       await gathered(pc);
       sigC(sid, "a", slim(pc.localDescription.sdp));
@@ -2587,7 +2618,7 @@ function initCall(user) {
     else if (k === "escape" && !document.fullscreenElement) setMeet(false);
   });
   window.addEventListener("offline", () => { if (cur) toast("⚠️ انقطع الاتصال بالإنترنت"); });
-  window.addEventListener("online", () => { if (cur) { toast("✅ عاد الاتصال"); heartbeat(); sigPost("*", "q"); } });
+  window.addEventListener("online", () => { if (cur) { toast("✅ عاد الاتصال"); heartbeat(); sigPost("*", "q"); audioReset(); } });
 
   let api = null, spk = "";
   function renderGrid() {
@@ -2610,7 +2641,8 @@ function initCall(user) {
     callc.classList.remove("hj");
     $("#frame").innerHTML = '<iframe allow="camera; microphone; fullscreen; display-capture; autoplay" title="غرفة صوتية" src="' + esc(roomUrl()) + '"></iframe>';
   }
-  function embed() {
+  function embed() { audioReset(); }
+  function embedOld() {
     const f = $("#frame");
     f.innerHTML = "";
     const go = () => {
@@ -2641,13 +2673,149 @@ function initCall(user) {
     sc.onerror = plainEmbed;
     document.head.appendChild(sc);
   }
-  $("#mMic").onclick = () => { if (api) api.executeCommand("toggleAudio"); else toast("استعمل زر المايك داخل نافذة الصوت"); };
+  $("#mMic").onclick = async () => {
+    if (!micStream) { await micStart(); if (micStream) audioReset(); return; }
+    micStream.getAudioTracks().forEach(t => (t.enabled = !t.enabled));
+    micUi();
+  };
+
+
+  // ===== الصوت: WebRTC مباشر بين الجميع (بدل Jitsi المعطّل) =====
+  let micStream = null, aTimer = 0, ac = null;
+  const aPc = {}, aT = {}, aSeen = {}, aEl = {}, lv = {}, aBox = document.createElement("div");
+  aBox.style.display = "none"; document.body.appendChild(aBox);
+  const sigA = (to, t, d, x) => {
+    if (!cur) return;
+    try { fetch(callTopicUrl, { method: "POST", body: JSON.stringify({ i: user.id, n: user.name, r: cur.r, sg: { to, t, d, a: 1, x } }) }).catch(() => {}); } catch {}
+  };
+  function aWatch(id, stream) {
+    try {
+      ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+      if (ac.state === "suspended") ac.resume().catch(() => {});
+      const an = ac.createAnalyser(); an.fftSize = 256;
+      ac.createMediaStreamSource(stream).connect(an);
+      lv[id] = { an, b: new Uint8Array(an.frequencyBinCount) };
+    } catch {}
+  }
+  setInterval(() => {
+    let best = "", bv = 14;
+    Object.keys(lv).forEach(id => { const o = lv[id]; o.an.getByteFrequencyData(o.b); const v = o.b.reduce((a, b) => a + b, 0) / o.b.length; if (v > bv) { bv = v; best = id; } });
+    const nk = best && online[best] ? nkey(online[best].n) : "";
+    if (cur && nk !== spk) { spk = nk; renderGrid(); }
+  }, 400);
+  function aPlay(id, stream) {
+    let el = aEl[id];
+    if (!el) { el = aEl[id] = document.createElement("audio"); el.autoplay = true; el.playsInline = true; aBox.appendChild(el); }
+    if (el.srcObject !== stream) { el.srcObject = stream; aWatch(id, stream); }
+    el.play().catch(() => toast("🔈 اضغط على الشاشة لتفعيل الصوت"));
+  }
+  const unlockAudio = () => { Object.values(aEl).forEach(e => e.paused && e.play().catch(() => {})); if (ac && ac.state === "suspended") ac.resume().catch(() => {}); };
+  ["click", "touchstart"].forEach(ev => document.addEventListener(ev, unlockAudio, { passive: true }));
+  function aDrop(id) {
+    if (aPc[id]) { try { aPc[id].close(); } catch {} delete aPc[id]; }
+    if (aEl[id]) { aEl[id].srcObject = null; aEl[id].remove(); delete aEl[id]; }
+    delete lv[id]; delete aSeen[id];
+  }
+  function aWire(pc, id) {
+    pc.ontrack = e => aPlay(id, e.streams[0] || new MediaStream([e.track]));
+    pc.onconnectionstatechange = () => {
+      if (pc.connectionState === "failed" && aPc[id] === pc) { aT[id] = 0; if (user.id < id) aOffer(id); else sigA(id, "w"); }
+    };
+  }
+  async function aOffer(id) {
+    if (!cur || Date.now() - (aT[id] || 0) < 6000) return;
+    aT[id] = Date.now();
+    try {
+      if (aPc[id]) aPc[id].close();
+      const pc = (aPc[id] = new RTCPeerConnection(ICE));
+      pc.__x = newRid();
+      aWire(pc, id);
+      if (micStream) micStream.getAudioTracks().forEach(t => pc.addTrack(t, micStream)); else pc.addTransceiver("audio", { direction: "recvonly" });
+      prefer(pc);
+      await pc.setLocalDescription(await pc.createOffer());
+      await gathered(pc);
+      sigA(id, "o", slim(pc.localDescription.sdp), pc.__x);
+    } catch {}
+  }
+  async function aAnswer(id, sdp, x) {
+    if (!cur) return;
+    try {
+      if (aPc[id]) aPc[id].close();
+      const pc = (aPc[id] = new RTCPeerConnection(ICE));
+      pc.__x = x;
+      aWire(pc, id);
+      await pc.setRemoteDescription({ type: "offer", sdp });
+      const tr = pc.getTransceivers().find(t => t.receiver.track.kind === "audio");
+      if (micStream && tr) { await tr.sender.replaceTrack(micStream.getAudioTracks()[0]); tr.direction = "sendrecv"; }
+      prefer(pc);
+      await pc.setLocalDescription(await pc.createAnswer());
+      await gathered(pc);
+      sigA(id, "a", slim(pc.localDescription.sdp), x);
+    } catch {}
+  }
+  function onSigA(pl) {
+    const g = pl.sg, id = pl.i;
+    if (g.t === "on") {
+      aSeen[id] = Date.now();
+      const pc = aPc[id];
+      if (pc && ["new", "connecting", "connected"].includes(pc.connectionState)) return;
+      if (user.id < id) aOffer(id);
+      else if (Date.now() - (aT["w" + id] || 0) > 6000) { aT["w" + id] = Date.now(); sigA(id, "w"); }
+    } else if (g.t === "off") aDrop(id);
+    else if (g.t === "w") aOffer(id);
+    else if (g.t === "o") { if (typeof g.d === "string") aAnswer(id, g.d, g.x); }
+    else if (g.t === "a") {
+      const pc = aPc[id];
+      if (pc && pc.__x === g.x && pc.signalingState === "have-local-offer" && typeof g.d === "string") pc.setRemoteDescription({ type: "answer", sdp: g.d }).catch(() => {});
+    }
+  }
+  function micUi() {
+    const t = micStream && micStream.getAudioTracks()[0], mu = !t || !t.enabled;
+    $("#mMic").classList.toggle("mu", mu);
+    $("#mMic span").textContent = mu ? "مكتوم" : "المايك";
+  }
+  async function micStart() {
+    try {
+      micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      aWatch(user.id, micStream);
+    } catch (e) {
+      micStream = null;
+      toast(e && e.name === "NotFoundError" ? "لا يوجد مايكروفون على هذا الجهاز" : "اسمح للمتصفح باستخدام المايكروفون (أيقونة القفل بجانب الرابط)");
+    }
+    micUi();
+  }
+  function audioReset() {
+    Object.keys(aPc).forEach(aDrop);
+    Object.keys(aT).forEach(k => delete aT[k]);
+    sigA("*", "on"); sigA("*", "q");
+  }
+  async function audioStart() {
+    callc.classList.add("hj");
+    $("#go").style.display = "none"; $("#szc").style.display = "none";
+    await micStart();
+    sigA("*", "on");
+    clearInterval(aTimer);
+    aTimer = setInterval(() => {
+      sigA("*", "on");
+      const n = Date.now();
+      Object.keys(aSeen).forEach(id => { if (n - aSeen[id] > 75000) aDrop(id); });
+    }, 20000);
+  }
+  function audioStop() {
+    clearInterval(aTimer);
+    sigA("*", "off");
+    Object.keys(aPc).forEach(aDrop);
+    Object.keys(aEl).forEach(aDrop);
+    Object.keys(lv).forEach(k => delete lv[k]);
+    if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
+    micUi();
+  }
 
   function enterRoom(room) {
     if (cur) exitRoom();
     cur = { r: room.r, ti: String(room.ti || "").slice(0, 30), hn: String(room.hn || "").slice(0, 20), t0: Date.now() };
     markAtt(user);
-    embed();
+    audioStart();
     setMeet(true);
     setTimeout(() => sigPost("*", "q"), 1500);
     lockOn();
@@ -2666,6 +2834,7 @@ function initCall(user) {
     stopView();
     stopCam();
     resetCams();
+    audioStop();
     lockOff();
     cur = null;
     setMeet(false);
@@ -2799,11 +2968,31 @@ function initDM(user) {
   const fmt = ts => new Date(ts * 1000).toLocaleTimeString("ar-MA-u-nu-latn", { hour: "2-digit", minute: "2-digit" });
 
   function badge() {
-    const n = Object.keys(DB.dms).reduce((a, id) => a + unread(DB.dms[id]), 0) + incoming().length;
+    const u = Object.keys(DB.dms).reduce((a, id) => a + unread(DB.dms[id]), 0), r = incoming().length, n = u + r;
     const el = $("#dmN");
-    el.textContent = n;
-    el.classList.toggle("hide", !n);
+    el.textContent = u;
+    el.classList.toggle("hide", !u);
+    const rn = $("#rqN");
+    rn.textContent = r;
+    rn.classList.toggle("hide", !r);
     document.querySelector('.nav [data-t="Chat"]').classList.toggle("live", n > 0);
+    renderReqs();
+  }
+  function renderReqs() {
+    const c = $("#rqList");
+    if (!c) return;
+    const inc = incoming(), out = Object.keys(DB.fr).filter(id => DB.fr[id] === "o");
+    const row = (id, btns) => { const p = peerInfo(id); return '<div class="rqi">' + av({ name: p.n || "?", pic: p.p }, 44) + '<span dir="auto">' + esc(p.n || "؟") + (p.l ? ' <small class="lv">' + esc(p.l) + "</small>" : "") + "</span>" + btns(id) + "</div>"; };
+    c.innerHTML = '<h3>📥 طلبات وصلتك (' + inc.length + ")</h3>" +
+      (inc.length ? inc.map(id => row(id, i => '<button class="btn gold" data-rq="acc" data-i="' + esc(i) + '">قبول</button><button class="btn ghost" data-rq="no" data-i="' + esc(i) + '">رفض</button>')).join("")
+        : '<div class="small rqe">لا توجد طلبات جديدة.<br>عندما يرسل لك أحد طلب صداقة سيظهر هنا.</div>') +
+      (out.length ? "<h3>📤 طلبات أرسلتها (" + out.length + ")</h3>" + out.map(id => row(id, i => '<small class="small">بانتظار الرد</small><button class="btn ghost" data-rc="' + esc(i) + '">إلغاء</button>')).join("") : "");
+    c.querySelectorAll("[data-rc]").forEach(b => (b.onclick = () => {
+      const id = b.dataset.rc;
+      if (DB.fr[id] !== "o") return;
+      delete DB.fr[id]; sendQ(id, "can"); save(); postAtt(user); renderFriends(); badge();
+      toast("تم إلغاء الطلب");
+    }));
   }
 
   const privVisible = () => !$("#vPriv").classList.contains("hide");
@@ -2999,7 +3188,7 @@ function initDM(user) {
     const ids = Object.keys(DB.dms)
       .filter(id => DB.dms[id].msgs.length)
       .sort((a, b) => DB.dms[b].msgs[DB.dms[b].msgs.length - 1].ts - DB.dms[a].msgs[DB.dms[a].msgs.length - 1].ts);
-    $("#dmList").innerHTML = reqHtml() + (ids.length
+    $("#dmList").innerHTML = (ids.length
       ? ids.map(id => {
           const t = DB.dms[id], p = peerInfo(id), last = t.msgs[t.msgs.length - 1], u = unread(t);
           return '<button class="row" data-i="' + esc(id) + '">' + av({ name: p.n || "?", pic: p.p }, 50) +
@@ -3064,7 +3253,9 @@ function initDM(user) {
       document.querySelectorAll("#chips .chip").forEach(x => x.classList.toggle("on", x === c));
       $("#vPub").classList.toggle("hide", v !== "pub");
       $("#vPriv").classList.toggle("hide", v !== "priv");
+      $("#vReq").classList.toggle("hide", v !== "req");
       if (v === "priv") renderList();
+      else if (v === "req") renderReqs();
       else setTimeout(chatBottom, 50);
     };
   });
